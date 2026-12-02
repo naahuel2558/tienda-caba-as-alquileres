@@ -1,0 +1,20 @@
+{
+  "name": "alquiler-cabanas-base",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/app.js",
+    "dev": "node --watch server/app.js",
+    "setup": "node server/setup.js",
+    "test": "node --test server/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.0.0",
+    "express": "^5.1.0",
+    "multer": "^2.0.0"
+  }
+}
