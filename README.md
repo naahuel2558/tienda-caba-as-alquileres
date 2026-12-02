@@ -2,6 +2,8 @@
 
 Base funcional y plan de producto para sitios de cabañas con catálogo público, disponibilidad y panel de administración. **Alpa Corral es la primera demostración**, pero el mismo código puede adaptarse a otros clientes cambiando marca, contenido, configuración y elementos visuales.
 
+Plan de trabajo del servidor: [Backend plan](BACKEND_PLAN.md) (inglés simple, con palabras traducidas).
+
 ## Estado de la implementación
 
 La base ya permite administrar cabañas, fotos, ocupaciones, notas privadas, cuentas y datos del sitio. Cada administrador puede cambiar su contraseña; esto cierra sus sesiones abiertas. Las fotos de cabañas todavía no publicadas requieren acceso de administrador. El público puede recorrer el catálogo, abrir una ficha, ver fechas ocupadas y consultar por WhatsApp si se configuró un número. El diseño actual es deliberadamente simple; las imágenes de la demostración y la identidad visual final se incorporarán después.
