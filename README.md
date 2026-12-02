@@ -4,7 +4,7 @@ Base funcional y plan de producto para sitios de cabañas con catálogo público
 
 ## Estado de la implementación
 
-La base ya permite administrar cabañas, fotos, ocupaciones, notas privadas, cuentas y datos del sitio. El público puede recorrer el catálogo, abrir una ficha, ver fechas ocupadas y consultar por WhatsApp si se configuró un número. El diseño actual es deliberadamente simple; las imágenes de la demostración y la identidad visual final se incorporarán después.
+La base ya permite administrar cabañas, fotos, ocupaciones, notas privadas, cuentas y datos del sitio. Cada administrador puede cambiar su contraseña; esto cierra sus sesiones abiertas. Las fotos de cabañas todavía no publicadas requieren acceso de administrador. El público puede recorrer el catálogo, abrir una ficha, ver fechas ocupadas y consultar por WhatsApp si se configuró un número. El diseño actual es deliberadamente simple; las imágenes de la demostración y la identidad visual final se incorporarán después.
 
 Cada cliente usa una instalación con su propia base de datos y carpeta de fotos. No hay pagos ni confirmación automática de reservas.
 
@@ -24,7 +24,15 @@ npm start
 npm test
 ```
 
-La instalación de producción necesita HTTPS, almacenamiento persistente para `DATA_DIR`, copias de seguridad de la base y las imágenes, y `NODE_ENV=production` para la cookie segura. El alojamiento, dominio y mantenimiento se acuerdan para cada cliente. Este repositorio no está desplegado.
+Para crear una copia de la base y las fotos:
+
+```bash
+npm run backup
+```
+
+El comando crea una carpeta fechada en `backups/`. Podés cambiar el destino con `BACKUP_DIR`; para un cliente real, guardá otra copia fuera del servidor. Ejecutalo cuando no se estén cambiando fotos. Antes de restaurar, detené el servidor y copiá `app.sqlite` y `uploads/` de esa carpeta al `DATA_DIR` de la instalación correcta.
+
+La instalación de producción necesita HTTPS, almacenamiento persistente para `DATA_DIR`, copias de seguridad periódicas y `NODE_ENV=production` para la cookie segura. El alojamiento, dominio y mantenimiento se acuerdan para cada cliente. Este repositorio no está desplegado.
 
 ## Objetivo
 

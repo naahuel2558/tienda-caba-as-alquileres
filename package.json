@@ -7,6 +7,7 @@
     "start": "node server/app.js",
     "dev": "node --watch server/app.js",
     "setup": "node server/setup.js",
+    "backup": "node server/backup.js",
     "test": "node --test server/*.test.js"
   },
   "engines": {

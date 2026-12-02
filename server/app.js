@@ -12,7 +12,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT || 3000);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
-app.use('/uploads', express.static(uploadDir, { fallthrough: false, maxAge: '7d' }));
 
 function fail(status, message) {
   const error = new Error(message);
@@ -146,6 +145,10 @@ function verifyPassword(password, stored) {
   const expected = Buffer.from(value, 'hex');
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+}
 function tokenHash(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
 function readSession(req) {
   const cookie = (req.get('cookie') || '').split(';').map((part) => part.trim()).find((part) => part.startsWith('session='));
@@ -155,6 +158,17 @@ function readSession(req) {
     FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?`).get(tokenHash(token), new Date().toISOString()) || null;
 }
+app.get('/uploads/:filename', (req, res) => {
+  const filename = req.params.filename;
+  if (!/^[a-f0-9-]{36}\.(?:jpg|png|webp|avif)$/.test(filename)) fail(404, 'Foto no encontrada.');
+  const photo = db.prepare(`SELECT cabins.published, cabins.archived_at FROM photos
+    JOIN cabins ON cabins.id = photos.cabin_id WHERE photos.filename = ?`).get(filename);
+  if (!photo) fail(404, 'Foto no encontrada.');
+  const publicPhoto = photo.published && !photo.archived_at;
+  if (!publicPhoto && !readSession(req)) fail(404, 'Foto no encontrada.');
+  res.set('Cache-Control', publicPhoto ? 'public, max-age=604800' : 'private, no-store');
+  res.sendFile(filename, { root: uploadDir, cacheControl: false });
+});
 function setCookie(res, value, maxAge) {
   res.cookie('session', value, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge });
 }
@@ -424,6 +438,23 @@ app.post('/api/admin/users', (req, res) => {
   const result = db.prepare('INSERT INTO users(email,name,password_hash) VALUES (?,?,?)').run(email, name, hash);
   writeAudit(req, 'create', 'user', result.lastInsertRowid);
   res.status(201).json(db.prepare('SELECT id,email,name,created_at FROM users WHERE id=?').get(result.lastInsertRowid));
+});
+app.put('/api/admin/password', (req, res) => {
+  const currentPassword = req.body?.current_password;
+  const newPassword = req.body?.new_password;
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' ||
+      newPassword.length < 12 || newPassword.length > 200 || currentPassword === newPassword) {
+    fail(400, 'Ingresá tu contraseña actual y una nueva de al menos 12 caracteres.');
+  }
+  const user = db.prepare('SELECT password_hash FROM users WHERE id=?').get(req.user.id);
+  if (!user || !verifyPassword(currentPassword, user.password_hash)) fail(403, 'La contraseña actual es incorrecta.');
+  db.transaction(() => {
+    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(newPassword), req.user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=?').run(req.user.id);
+    writeAudit(req, 'change_password', 'user', req.user.id);
+  })();
+  setCookie(res, '', 0);
+  res.json({ ok: true });
 });
 
 app.get('/health', (_req, res) => res.json({ ok: true }));

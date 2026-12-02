@@ -9,7 +9,7 @@ test('administración, solapamientos y datos privados', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cabanas-api-'));
   process.env.DATA_DIR = dataDir;
   process.env.NODE_ENV = 'test';
-  const { db } = await import('./db.js');
+  const { db, uploadDir } = await import('./db.js');
   const { app } = await import('./app.js');
   const password = 'clave-de-prueba-segura';
   const salt = crypto.randomBytes(16).toString('hex');
@@ -76,6 +76,29 @@ test('administración, solapamientos y datos privados', async () => {
     assert.equal(JSON.stringify(publicOccupancy.body).includes('Dato privado'), false);
     assert.equal((await call('/api/admin/notes')).status, 401);
     assert.equal((await call('/api/admin/notes', 'POST', { cabin_id: id, text: 'Sin token' }, false)).status, 401);
+
+    const draft = await call('/api/admin/cabins', 'POST', {
+      slug: 'borrador', name: 'Borrador', capacity: 2, published: false,
+    }, true);
+    assert.equal(draft.status, 201);
+    const filename = '00000000-0000-0000-0000-000000000000.jpg';
+    fs.writeFileSync(path.join(uploadDir, filename), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    db.prepare('INSERT INTO photos(cabin_id,filename,alt) VALUES (?,?,?)').run(draft.body.id, filename, 'Foto de prueba');
+    assert.equal((await fetch(`${base}/uploads/${filename}`)).status, 404);
+    assert.equal((await fetch(`${base}/uploads/${filename}`, { headers: { Cookie: cookie } })).status, 200);
+    assert.equal((await call(`/api/admin/cabins/${draft.body.id}`, 'PUT', { published: true }, true)).status, 200);
+    assert.equal((await fetch(`${base}/uploads/${filename}`)).status, 200);
+
+    const changedPassword = 'otra-clave-de-prueba-segura';
+    assert.equal((await call('/api/admin/password', 'PUT', {
+      current_password: 'incorrecta', new_password: changedPassword,
+    }, true)).status, 403);
+    assert.equal((await call('/api/admin/password', 'PUT', {
+      current_password: password, new_password: changedPassword,
+    }, true)).status, 200);
+    assert.equal((await call('/api/admin/notes', 'GET', undefined, true)).status, 401);
+    assert.equal((await call('/api/admin/login', 'POST', { email: 'admin@example.test', password })).status, 401);
+    assert.equal((await call('/api/admin/login', 'POST', { email: 'admin@example.test', password: changedPassword })).status, 200);
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();

@@ -360,6 +360,25 @@ async function addUser(event) {
   catch (error) { handleError(error); }
 }
 
+async function changePassword(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const newPassword = field(form, 'new_password').value;
+  if (newPassword !== field(form, 'confirm_password').value) {
+    notice('Las contraseñas nuevas no coinciden.', true);
+    return;
+  }
+  try {
+    await api('/api/admin/password', {
+      method: 'PUT',
+      body: JSON.stringify({ current_password: field(form, 'current_password').value, new_password: newPassword }),
+    });
+    form.reset();
+    showLogin();
+    notice('Contraseña cambiada. Iniciá sesión de nuevo.');
+  } catch (error) { handleError(error); }
+}
+
 function renderAll() { renderCabins(); renderCabinOptions(); renderOccupancy(); renderNotes(); renderSite(); renderUsers(); }
 
 $('#login-form').addEventListener('submit', async event => {
@@ -389,6 +408,7 @@ $('#occupancy-form').addEventListener('submit', event => saveSimple(event, 'occu
 $('#note-form').addEventListener('submit', event => saveSimple(event, 'notes'));
 $('#site-form').addEventListener('submit', saveSite);
 $('#user-form').addEventListener('submit', addUser);
+$('#password-form').addEventListener('submit', changePassword);
 for (const form of [$('#occupancy-form'), $('#note-form')]) form.addEventListener('reset', () => queueMicrotask(() => set(form, 'id', '')));
 
 try {
